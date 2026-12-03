@@ -31,9 +31,11 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "TestImpact AI",
+  // title: "TestImpact AI",
+  title: "TestImpact AI | Intelligent Test Impact Analysis",
   description:
-    "Understand code changes, identify relevant tests, and prioritize regression risk.",
+    // "Understand code changes, identify relevant tests, and prioritize regression risk.",
+    "Analyse code changes, identify potentially affected tests and prioritise regression testing.",
 };
 
 export default function RootLayout({ children }) {

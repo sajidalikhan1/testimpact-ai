@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { runAnalysis } from "../lib/api";
+import { useEffect, useState } from "react";
+
+import Sidebar from "../components/Sidebar";
+import Header from "../components/Header";
+import FileInputPanel from "../components/FileInputPanel";
+import AnalysisResults from "../components/AnalysisResults";
+
+import { runAnalysis, checkApiHealth } from "../lib/api";
 
 export default function Home() {
   const [changedFiles, setChangedFiles] = useState(
@@ -15,7 +21,26 @@ export default function Home() {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [apiStatus, setApiStatus] = useState("checking");
 
+  // CHECK BACKEND CONNECTION
+  async function checkConnection() {
+    setApiStatus("checking");
+
+    try {
+      await checkApiHealth();
+      setApiStatus("connected");
+    } catch (error) {
+      setApiStatus("disconnected");
+    }
+  }
+
+  // CHECK CONNECTION WHEN PAGE LOADS
+  useEffect(() => {
+    checkConnection();
+  }, []);
+
+  // CONVERT TEXTAREA CONTENT INTO ARRAY
   function convertTextToArray(text) {
     return text
       .split("\n")
@@ -23,6 +48,7 @@ export default function Home() {
       .filter(Boolean);
   }
 
+  // RUN ANALYSIS
   async function handleAnalysis() {
     setError("");
     setAnalysis(null);
@@ -31,12 +57,12 @@ export default function Home() {
     const testFileList = convertTextToArray(testFiles);
 
     if (changedFileList.length === 0) {
-      setError("Please enter at least one changed file.");
+      setError("Please enter at least one changed source file.");
       return;
     }
 
     if (testFileList.length === 0) {
-      setError("Please enter your test files.");
+      setError("Please enter at least one test file.");
       return;
     }
 
@@ -49,412 +75,185 @@ export default function Home() {
       });
 
       setAnalysis(result);
-    } catch (err) {
-      setError(err.message || "Something went wrong.");
+    } catch (error) {
+      setError(
+        error.message || "Unable to analyse your code changes."
+      );
+
+      checkConnection();
     } finally {
       setLoading(false);
     }
   }
 
-  const riskScore = analysis?.summary?.riskScore ?? 0;
-  const riskLevel = analysis?.summary?.riskLevel ?? "Unknown";
-
-  const riskColor =
-    riskLevel === "High"
-      ? "text-red-400"
-      : riskLevel === "Medium"
-      ? "text-amber-400"
-      : "text-emerald-400";
-
-  const affectedTests =
-    analysis?.testResults?.filter((test) => test.isAffected) || [];
-
   return (
     <main className="min-h-screen bg-[#0b1020] text-white">
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen flex-col lg:flex-row">
 
         {/* SIDEBAR */}
-        <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#0e1527] p-6 lg:flex lg:flex-col">
-          <div className="mb-10">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 text-lg font-bold">
-                T
-              </div>
+        <Sidebar />
 
-              <div>
-                <h1 className="font-bold">TestImpact AI</h1>
-                <p className="text-xs text-gray-400">
-                  Intelligent test analysis
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <nav className="space-y-2">
-            <div className="rounded-lg bg-violet-600/15 px-4 py-3 text-violet-300">
-              ◈ Overview
-            </div>
-
-            <div className="rounded-lg px-4 py-3 text-gray-400">
-              ▣ Repositories
-            </div>
-
-            <div className="rounded-lg px-4 py-3 text-gray-400">
-              ◉ Analysis History
-            </div>
-
-            <div className="rounded-lg px-4 py-3 text-gray-400">
-              ⚙ Settings
-            </div>
-          </nav>
-
-          <div className="mt-auto rounded-xl border border-white/10 bg-white/[0.03] p-4">
-            <p className="text-sm font-medium">
-              Developer Preview
-            </p>
-
-            <p className="mt-2 text-xs leading-5 text-gray-400">
-              TestImpact AI is currently running locally
-              using your development API.
-            </p>
-          </div>
-        </aside>
-
-        {/* MAIN CONTENT */}
-        <section className="flex-1 p-5 md:p-8 lg:p-10">
-          <div className="mx-auto max-w-6xl">
+        {/* MAIN DASHBOARD */}
+        <div className="min-w-0 flex-1 p-5 sm:p-7 lg:p-10">
+          <div className="mx-auto max-w-7xl">
 
             {/* HEADER */}
-            <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="mb-2 text-sm text-gray-400">
-                  Workspace / Overview
-                </p>
+            <Header
+              apiStatus={apiStatus}
+              onRefresh={checkConnection}
+            />
 
-                <h2 className="text-3xl font-bold tracking-tight">
-                  Test Analysis Dashboard
-                </h2>
-
-                <p className="mt-2 text-sm text-gray-400">
-                  Analyse code changes and identify
-                  tests that should be prioritised.
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
-                ● Local API integration
-              </div>
-            </header>
-
-            {/* INPUT SECTION */}
-            <div className="mb-8 grid gap-6 lg:grid-cols-2">
-
-              {/* CHANGED FILES */}
-              <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="font-semibold">
-                    Changed source files
-                  </h3>
-
-                  <span className="text-xs text-gray-400">
-                    One path per line
+            {/* WELCOME SECTION */}
+            <section className="mb-8">
+              <div className="relative overflow-hidden rounded-2xl border border-violet-500/15 bg-gradient-to-br from-violet-600/15 via-[#151b35] to-[#111a2e] p-6 sm:p-8">
+                <div className="relative z-10 max-w-2xl">
+                  <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-violet-300">
+                    Developer Productivity Platform
                   </span>
+
+                  <h2 className="mt-5 text-2xl font-bold leading-tight sm:text-3xl">
+                    Ship code with
+                    <span className="text-violet-300">
+                      {" "}confidence.
+                    </span>
+                  </h2>
+
+                  <p className="mt-3 max-w-xl text-sm leading-6 text-gray-400">
+                    Understand the impact of every code change.
+                    Identify potentially affected tests and
+                    prioritise regression testing.
+                  </p>
                 </div>
 
-                <textarea
+                <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-violet-600/10 blur-3xl" />
+              </div>
+            </section>
+
+            {/* ANALYSIS INPUT */}
+            <section className="mb-10">
+              <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-violet-300">
+                    New analysis
+                  </p>
+
+                  <h3 className="mt-2 text-xl font-bold">
+                    Analyse code changes
+                  </h3>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Provide source files and available test files.
+                  </p>
+                </div>
+
+                <span className="w-fit rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-gray-400">
+                  Manual input · MVP
+                </span>
+              </div>
+
+              <div className="grid gap-5 xl:grid-cols-2">
+                <FileInputPanel
+                  title="Changed source files"
+                  subtitle="Files modified in your code change"
                   value={changedFiles}
-                  onChange={(event) =>
-                    setChangedFiles(event.target.value)
+                  onChange={setChangedFiles}
+                  placeholder={
+                    "src/auth/login.js\nsrc/payment/checkout.js"
                   }
-                  placeholder="src/auth/login.js"
-                  className="h-48 w-full resize-y rounded-xl border border-white/10 bg-[#0b1020] p-4 font-mono text-sm text-gray-200 outline-none transition focus:border-violet-500"
+                  icon="⌘"
                 />
 
-                <p className="mt-3 text-xs text-gray-500">
-                  Enter the source files modified in your change.
-                </p>
-              </div>
-
-              {/* TEST FILES */}
-              <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="font-semibold">
-                    Available test files
-                  </h3>
-
-                  <span className="text-xs text-gray-400">
-                    One path per line
-                  </span>
-                </div>
-
-                <textarea
+                <FileInputPanel
+                  title="Available test files"
+                  subtitle="Tests available in your project"
                   value={testFiles}
-                  onChange={(event) =>
-                    setTestFiles(event.target.value)
+                  onChange={setTestFiles}
+                  placeholder={
+                    "tests/auth/login.test.js\ntests/payment/checkout.test.js"
                   }
-                  placeholder="tests/auth/login.test.js"
-                  className="h-48 w-full resize-y rounded-xl border border-white/10 bg-[#0b1020] p-4 font-mono text-sm text-gray-200 outline-none transition focus:border-violet-500"
+                  icon="✓"
                 />
+              </div>
 
-                <p className="mt-3 text-xs text-gray-500">
-                  Enter the test files available in your repository.
+              {/* ACTION */}
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <button
+                  onClick={handleAnalysis}
+                  disabled={loading}
+                  className="rounded-xl bg-violet-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading
+                    ? "Analysing changes..."
+                    : "▶  Run Test Impact Analysis"}
+                </button>
+
+                <p className="text-xs text-gray-500">
+                  {loading
+                    ? "Waiting for the analysis API..."
+                    : "Your analysis runs through the connected backend."}
                 </p>
               </div>
-            </div>
 
-            {/* RUN BUTTON */}
-            <div className="mb-8">
-              <button
-                onClick={handleAnalysis}
-                disabled={loading}
-                className="rounded-xl bg-violet-600 px-6 py-3 font-semibold transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading
-                  ? "Analysing code changes..."
-                  : "▶ Run Test Impact Analysis"}
-              </button>
-            </div>
+              {/* LOADING */}
+              {loading && (
+                <div className="mt-5 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" />
 
-            {/* ERROR */}
-            {error && (
-              <div className="mb-8 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-                {error}
-              </div>
-            )}
+                    <p className="text-sm text-violet-300">
+                      Processing changed files and mapping tests...
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* ERROR */}
+              {error && (
+                <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4">
+                  <p className="text-sm font-medium text-red-300">
+                    Analysis failed
+                  </p>
+
+                  <p className="mt-1 text-xs text-red-200/70">
+                    {error}
+                  </p>
+                </div>
+              )}
+            </section>
 
             {/* RESULTS */}
             {analysis && (
-              <div className="space-y-6">
-
-                {/* SUMMARY CARDS */}
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-                  <MetricCard
-                    title="Risk Score"
-                    value={`${riskScore}/100`}
-                    description={riskLevel}
-                    valueColor={riskColor}
-                  />
-
-                  <MetricCard
-                    title="Changed Files"
-                    value={analysis.metrics.totalChangedFiles}
-                    description="Source files submitted"
-                  />
-
-                  <MetricCard
-                    title="Affected Tests"
-                    value={analysis.metrics.affectedTestCount}
-                    description="Potentially relevant tests"
-                  />
-
-                  <MetricCard
-                    title="Unmatched Files"
-                    value={analysis.metrics.unmatchedFileCount}
-                    description="Files with no mapped test"
-                  />
-                </div>
-
-                {/* RISK PANEL */}
-                <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-6">
-                  <div className="mb-5 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold">
-                        Regression Risk
-                      </h3>
-
-                      <p className="mt-1 text-sm text-gray-400">
-                        Explainable rule-based assessment
-                      </p>
-                    </div>
-
-                    <span className={`text-lg font-bold ${riskColor}`}>
-                      {riskLevel}
-                    </span>
-                  </div>
-
-                  <div className="mb-3 flex items-end gap-2">
-                    <span className="text-4xl font-bold">
-                      {riskScore}
-                    </span>
-
-                    <span className="pb-1 text-gray-400">
-                      /100
-                    </span>
-                  </div>
-
-                  <div className="h-3 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className={`h-full rounded-full transition-all duration-700 ${
-                        riskLevel === "High"
-                          ? "bg-red-500"
-                          : riskLevel === "Medium"
-                          ? "bg-amber-400"
-                          : "bg-emerald-400"
-                      }`}
-                      style={{ width: `${riskScore}%` }}
-                    />
-                  </div>
-
-                  <p className="mt-3 text-xs text-gray-500">
-                    This is a heuristic priority score,
-                    not a probability of failure.
-                  </p>
-                </div>
-
-                {/* TEST RECOMMENDATIONS */}
-                <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-6">
-                  <h3 className="mb-2 text-lg font-semibold">
-                    Recommended Tests
-                  </h3>
-
-                  <p className="mb-5 text-sm text-gray-400">
-                    Tests identified as potentially related
-                    to your code changes.
-                  </p>
-
-                  {affectedTests.length > 0 ? (
-                    <div className="space-y-3">
-                      {affectedTests.map((test) => (
-                        <div
-                          key={test.testFile}
-                          className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4"
-                        >
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                            <code className="break-all text-sm text-gray-200">
-                              {test.testFile}
-                            </code>
-
-                            <span className="shrink-0 rounded-full bg-emerald-500/10 px-3 py-1 text-xs text-emerald-400">
-                              Affected
-                            </span>
-                          </div>
-
-                          <p className="mt-3 text-xs text-gray-400">
-                            Matched changed file(s):
-                          </p>
-
-                          {test.matchedFiles.map((file) => (
-                            <code
-                              key={file}
-                              className="mt-1 block break-all text-xs text-violet-300"
-                            >
-                              {file}
-                            </code>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-amber-300">
-                      No related tests were identified.
-                    </p>
-                  )}
-                </div>
-
-                {/* EXPLANATIONS */}
-                <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-6">
-                  <h3 className="mb-4 text-lg font-semibold">
-                    Analysis Explanation
-                  </h3>
-
-                  <div className="space-y-3">
-                    {analysis.explanation.explanations.map(
-                      (message, index) => (
-                        <div
-                          key={index}
-                          className="flex gap-3 text-sm text-gray-300"
-                        >
-                          <span className="text-violet-400">
-                            •
-                          </span>
-
-                          <p>{message}</p>
-                        </div>
-                      )
-                    )}
-                  </div>
-                </div>
-
-                {/* ALL TESTS */}
-                <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-6">
-                  <h3 className="mb-4 text-lg font-semibold">
-                    All Test Files Analysed
-                  </h3>
-
-                  <div className="space-y-2">
-                    {analysis.testResults.map((test) => (
-                      <div
-                        key={test.testFile}
-                        className="flex flex-col gap-2 rounded-lg bg-white/[0.03] p-3 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <code className="break-all text-xs text-gray-300">
-                          {test.testFile}
-                        </code>
-
-                        <span
-                          className={
-                            test.isAffected
-                              ? "text-xs text-emerald-400"
-                              : "text-xs text-gray-500"
-                          }
-                        >
-                          {test.isAffected
-                            ? "● Potentially affected"
-                            : "○ Not matched"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <AnalysisResults analysis={analysis} />
             )}
 
             {/* EMPTY STATE */}
             {!analysis && !loading && !error && (
-              <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center">
-                <div className="mb-3 text-3xl">⌘</div>
+              <section className="rounded-2xl border border-dashed border-white/10 bg-white/[0.015] px-6 py-12 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-violet-500/20 bg-violet-500/10 text-2xl text-violet-300">
+                  ◈
+                </div>
 
-                <h3 className="font-semibold">
-                  Ready to analyse your code
+                <h3 className="mt-5 font-semibold text-white">
+                  Your analysis workspace is ready
                 </h3>
 
-                <p className="mt-2 text-sm text-gray-400">
-                  Enter your files above and run your first
-                  analysis using the connected backend.
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">
+                  Enter your changed source files and available tests.
+                  Run an analysis to see your regression risk and
+                  test recommendations here.
                 </p>
-              </div>
+              </section>
             )}
 
             {/* FOOTER */}
-            <footer className="mt-10 border-t border-white/10 pt-5 text-xs text-gray-500">
-              TestImpact AI · Day 3 Development ·
-              Next.js + Express API
+            <footer className="mt-12 flex flex-col justify-between gap-2 border-t border-white/10 pt-5 text-xs text-gray-600 sm:flex-row">
+              <p>TestImpact AI · Developer Preview</p>
+
+              <p>Built with Next.js, React and Node.js</p>
             </footer>
           </div>
-        </section>
+        </div>
       </div>
     </main>
-  );
-}
-
-function MetricCard({
-  title,
-  value,
-  description,
-  valueColor = "text-white",
-}) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-[#111a2e] p-5">
-      <p className="text-sm text-gray-400">{title}</p>
-
-      <p className={`mt-3 text-3xl font-bold ${valueColor}`}>
-        {value}
-      </p>
-
-      <p className="mt-2 text-xs text-gray-500">
-        {description}
-      </p>
-    </div>
   );
 }
